@@ -1,0 +1,159 @@
+name: iOS Build and Test
+
+on:
+  push:
+    branches: [ main, develop, 'claude/**' ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+env:
+  SCHEME: YOLOXCoreMLSampleApp
+  DESTINATION: 'platform=iOS Simulator,name=iPhone 15 Pro,OS=latest'
+
+jobs:
+  build-and-test:
+    name: Build and Test on iOS Simulator
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Show Xcode version
+      run: |
+        xcodebuild -version
+        xcrun simctl list devices available
+
+    - name: List available simulators
+      run: |
+        echo "Available iOS Simulators:"
+        xcrun simctl list devices available iOS
+
+    - name: Detect Xcode project or workspace
+      id: detect-project
+      run: |
+        if [ -n "$(find . -maxdepth 2 -name "*.xcworkspace" -print -quit)" ]; then
+          WORKSPACE=$(find . -maxdepth 2 -name "*.xcworkspace" -print -quit)
+          echo "Found workspace: $WORKSPACE"
+          echo "project_type=workspace" >> $GITHUB_OUTPUT
+          echo "project_path=$WORKSPACE" >> $GITHUB_OUTPUT
+        elif [ -n "$(find . -maxdepth 2 -name "*.xcodeproj" -print -quit)" ]; then
+          PROJECT=$(find . -maxdepth 2 -name "*.xcodeproj" -print -quit)
+          echo "Found project: $PROJECT"
+          echo "project_type=project" >> $GITHUB_OUTPUT
+          echo "project_path=$PROJECT" >> $GITHUB_OUTPUT
+        else
+          echo "No Xcode project or workspace found"
+          echo "project_type=none" >> $GITHUB_OUTPUT
+          exit 1
+        fi
+
+    - name: List schemes
+      if: steps.detect-project.outputs.project_type != 'none'
+      run: |
+        if [ "${{ steps.detect-project.outputs.project_type }}" = "workspace" ]; then
+          xcodebuild -workspace "${{ steps.detect-project.outputs.project_path }}" -list
+        else
+          xcodebuild -project "${{ steps.detect-project.outputs.project_path }}" -list
+        fi
+
+    - name: Clean build folder
+      if: steps.detect-project.outputs.project_type != 'none'
+      run: |
+        if [ "${{ steps.detect-project.outputs.project_type }}" = "workspace" ]; then
+          xcodebuild clean \
+            -workspace "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}"
+        else
+          xcodebuild clean \
+            -project "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}"
+        fi
+
+    - name: Build application
+      if: steps.detect-project.outputs.project_type != 'none'
+      run: |
+        if [ "${{ steps.detect-project.outputs.project_type }}" = "workspace" ]; then
+          xcodebuild build \
+            -workspace "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        else
+          xcodebuild build \
+            -project "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        fi
+
+    - name: Run tests
+      if: steps.detect-project.outputs.project_type != 'none'
+      run: |
+        if [ "${{ steps.detect-project.outputs.project_type }}" = "workspace" ]; then
+          xcodebuild test \
+            -workspace "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            -enableCodeCoverage YES \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        else
+          xcodebuild test \
+            -project "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            -enableCodeCoverage YES \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        fi
+
+    - name: Analyze code
+      if: steps.detect-project.outputs.project_type != 'none'
+      run: |
+        if [ "${{ steps.detect-project.outputs.project_type }}" = "workspace" ]; then
+          xcodebuild analyze \
+            -workspace "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        else
+          xcodebuild analyze \
+            -project "${{ steps.detect-project.outputs.project_path }}" \
+            -scheme "${{ env.SCHEME }}" \
+            -destination "${{ env.DESTINATION }}" \
+            -configuration Debug \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty && exit ${PIPESTATUS[0]}
+        fi
+
+    - name: Upload test results
+      if: always() && steps.detect-project.outputs.project_type != 'none'
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-results
+        path: |
+          ~/Library/Developer/Xcode/DerivedData/*/Logs/Test/*.xcresult
