@@ -1,0 +1,22 @@
+# VeilMind UI Element Detection Dataset - Qwen3-VL-4B Annotations
+
+# パス設定（YOLOX学習時に絶対パスに変更）
+train: train/images
+val: val/images
+test: test/images
+
+# クラス数
+nc: 13
+
+# クラス名
+names: ['button', 'link', 'text input', 'dropdown', 'checkbox', 'radio button', 'submit button', 'navigation menu', 'icon button', 'tab', 'search box', 'card', 'image link']
+
+# データセット情報
+dataset_info:
+  total_images: 338
+  train_images: 236
+  val_images: 50
+  test_images: 52
+  avg_detections_per_image: 12.79
+  annotation_model: Qwen3-VL-4B-Instruct-FP8
+  annotation_date: 2025-11-09
