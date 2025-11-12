@@ -10,13 +10,13 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var detector = YOLOXDetector()
     @State private var selectedImage: UIImage?
-    @State private var detectedImage: UIImage?
     @State private var showingImagePicker = false
 
     var body: some View {
         NavigationView {
             VStack {
-                if let image = detectedImage {
+                // 検出結果が描画された画像、または元の画像を表示
+                if let image = detector.detectedImage {
                     ScrollView([.horizontal, .vertical], showsIndicators: true) {
                         Image(uiImage: image)
                             .resizable()
@@ -115,7 +115,8 @@ struct ContentView: View {
                 ImagePicker(image: $selectedImage)
             }
             .onChange(of: selectedImage) { _ in
-                detectedImage = nil
+                // 新しい画像を選択したら、検出結果をリセット
+                detector.detectedImage = nil
                 detector.detections = []
                 detector.errorMessage = nil
             }
@@ -124,15 +125,8 @@ struct ContentView: View {
 
     private func detectObjects() {
         guard let image = selectedImage else { return }
-
+        // 推論を実行（完了時に自動的にdetectedImageが更新される）
         detector.detect(image: image)
-
-        // 検出完了後に画像を描画
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            if !detector.detections.isEmpty {
-                detectedImage = detector.drawDetections(on: image)
-            }
-        }
     }
 }
 
