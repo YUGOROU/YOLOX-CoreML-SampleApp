@@ -1,4 +1,8 @@
-# VeilMind UI Element Detection Dataset - Qwen3-VL-4B Annotations
+# VeilMind UI Element Detection Dataset
+# Created: 2025-11-09 05:07:04
+# iOS Layout: 390x844px (iPhone 14/13 standard)
+# Model: Qwen/Qwen3-VL-4B-Instruct
+
 
 # パス設定（YOLOX学習時に絶対パスに変更）
 train: train/images
