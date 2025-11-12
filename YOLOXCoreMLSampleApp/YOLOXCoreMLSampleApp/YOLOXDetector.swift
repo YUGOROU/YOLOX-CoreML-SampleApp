@@ -14,6 +14,7 @@ class YOLOXDetector: ObservableObject {
     @Published var detections: [DetectionResult] = []
     @Published var isProcessing = false
     @Published var errorMessage: String?
+    @Published var detectedImage: UIImage?  // 検出結果を描画した画像
 
     private var model: MLModel?
     private let confidenceThreshold: Float = 0.25
@@ -22,11 +23,28 @@ class YOLOXDetector: ObservableObject {
     // YOLOXモデルの入力サイズ（学習時のサイズ）
     private let modelInputSize = CGSize(width: 640, height: 640)
 
-    // クリック可能な要素のクラスラベル（実際のモデルに合わせて調整してください）
-    private let classLabels = ["clickable_element"]
+    // クリック可能な要素のクラスラベル（YOLOXモデルの学習時のクラス順序）
+    private let classLabels = [
+        "button",
+        "link",
+        "text input",
+        "dropdown",
+        "checkbox",
+        "radio button",
+        "submit button",
+        "navigation menu",
+        "icon button",
+        "tab",
+        "search box",
+        "card",
+        "image link"
+    ]
 
     // 元の画像サイズを保存（座標変換用）
     private var originalImageSize: CGSize = .zero
+
+    // 元の画像を保存（描画用）
+    private var originalImage: UIImage?
 
     init() {
         setupModel()
@@ -92,12 +110,14 @@ class YOLOXDetector: ObservableObject {
             return
         }
 
-        // 元の画像サイズを保存
+        // 元の画像を保存
+        originalImage = image
         originalImageSize = CGSize(width: cgImage.width, height: cgImage.height)
 
         isProcessing = true
         detections = []
         errorMessage = nil
+        detectedImage = nil  // リセット
 
         // 画像を640x640にリサイズ
         guard let resizedImage = resizeImage(cgImage, to: modelInputSize) else {
@@ -156,6 +176,11 @@ class YOLOXDetector: ObservableObject {
                 DispatchQueue.main.async {
                     self.isProcessing = false
                     self.detections = parsedDetections
+
+                    // 検出結果を描画した画像を生成
+                    if !parsedDetections.isEmpty, let originalImage = self.originalImage {
+                        self.detectedImage = self.drawDetections(on: originalImage)
+                    }
                 }
 
             } catch {
@@ -410,47 +435,58 @@ class YOLOXDetector: ObservableObject {
     }
 
     func drawDetections(on image: UIImage) -> UIImage? {
-        guard let cgImage = image.cgImage else { return nil }
+        let imageSize = image.size
+        let scale = image.scale
 
-        let imageSize = CGSize(width: cgImage.width, height: cgImage.height)
-
-        UIGraphicsBeginImageContextWithOptions(imageSize, false, 1.0)
+        // UIImageのスケールを考慮してコンテキストを作成
+        UIGraphicsBeginImageContextWithOptions(imageSize, false, scale)
         defer { UIGraphicsEndImageContext() }
 
         guard let context = UIGraphicsGetCurrentContext() else { return nil }
 
-        // 画像を描画
-        context.draw(cgImage, in: CGRect(origin: .zero, size: imageSize))
+        // 元の画像を描画（UIImageをそのまま描画）
+        image.draw(in: CGRect(origin: .zero, size: imageSize))
 
         // バウンディングボックスを描画
         for detection in detections {
+            // detectionsの座標はCGImageのピクセル座標なので、UIImageのポイント座標に変換
+            let scaledBox = CGRect(
+                x: detection.boundingBox.origin.x / scale,
+                y: detection.boundingBox.origin.y / scale,
+                width: detection.boundingBox.width / scale,
+                height: detection.boundingBox.height / scale
+            )
+
             // ボックスの描画
             context.setStrokeColor(UIColor.green.cgColor)
-            context.setLineWidth(3.0)
-            context.stroke(detection.boundingBox)
+            context.setLineWidth(4.0 / scale)  // スケールを考慮した線幅
+            context.stroke(scaledBox)
 
             // ラベルと信頼度の描画
-            let text = String(format: "%@ %.2f", detection.classLabel, detection.confidence)
+            let text = String(format: "%@ %.0f%%", detection.classLabel, detection.confidence * 100)
+            let fontSize: CGFloat = 14.0
             let attributes: [NSAttributedString.Key: Any] = [
-                .font: UIFont.boldSystemFont(ofSize: 16),
-                .foregroundColor: UIColor.white,
-                .backgroundColor: UIColor.green.withAlphaComponent(0.8)
+                .font: UIFont.boldSystemFont(ofSize: fontSize),
+                .foregroundColor: UIColor.white
             ]
 
             let textSize = text.size(withAttributes: attributes)
+            let padding: CGFloat = 4
             let textRect = CGRect(
-                x: detection.boundingBox.origin.x,
-                y: detection.boundingBox.origin.y - textSize.height - 2,
-                width: textSize.width + 8,
-                height: textSize.height + 4
+                x: scaledBox.origin.x,
+                y: max(0, scaledBox.origin.y - textSize.height - padding * 2),
+                width: textSize.width + padding * 2,
+                height: textSize.height + padding * 2
             )
 
-            context.setFillColor(UIColor.green.withAlphaComponent(0.8).cgColor)
+            // 背景を描画
+            context.setFillColor(UIColor.green.withAlphaComponent(0.9).cgColor)
             context.fill(textRect)
 
+            // テキストを描画
             let textDrawRect = CGRect(
-                x: textRect.origin.x + 4,
-                y: textRect.origin.y + 2,
+                x: textRect.origin.x + padding,
+                y: textRect.origin.y + padding,
                 width: textSize.width,
                 height: textSize.height
             )
