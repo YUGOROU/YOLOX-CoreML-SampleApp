@@ -19,8 +19,14 @@ class YOLOXDetector: ObservableObject {
     private let confidenceThreshold: Float = 0.25
     private let iouThreshold: Float = 0.45
 
+    // YOLOXモデルの入力サイズ（学習時のサイズ）
+    private let modelInputSize = CGSize(width: 640, height: 640)
+
     // クリック可能な要素のクラスラベル（実際のモデルに合わせて調整してください）
     private let classLabels = ["clickable_element"]
+
+    // 元の画像サイズを保存（座標変換用）
+    private var originalImageSize: CGSize = .zero
 
     init() {
         setupModel()
@@ -28,17 +34,36 @@ class YOLOXDetector: ObservableObject {
 
     private func setupModel() {
         do {
-            // モデルの読み込み
-            guard let modelURL = Bundle.main.url(forResource: "veilmind_yolox_s", withExtension: "mlpackage") else {
-                errorMessage = "モデルファイルが見つかりません"
+            // モデルの読み込み - 複数の方法を試す
+            var mlModel: MLModel?
+
+            // 方法1: Xcodeがコンパイルした.mlmodelcを探す
+            if let modelURL = Bundle.main.url(forResource: "veilmind_yolox_s", withExtension: "mlmodelc") {
+                mlModel = try MLModel(contentsOf: modelURL)
+            }
+            // 方法2: .mlpackageディレクトリを探す（拡張子なし）
+            else if let modelURL = Bundle.main.url(forResource: "veilmind_yolox_s", withExtension: nil) {
+                // .mlpackageの場合はコンパイルが必要
+                let compiledURL = try MLModel.compileModel(at: modelURL)
+                mlModel = try MLModel(contentsOf: compiledURL)
+            }
+            // 方法3: バンドル内を直接検索
+            else if let modelURL = Bundle.main.urls(forResourcesWithExtension: "mlmodelc", subdirectory: nil)?
+                .first(where: { $0.lastPathComponent.contains("veilmind_yolox_s") }) {
+                mlModel = try MLModel(contentsOf: modelURL)
+            }
+            else {
+                errorMessage = "モデルファイルが見つかりません。Xcodeでプロジェクトをクリーンビルドしてください。"
                 return
             }
 
-            let compiledURL = try MLModel.compileModel(at: modelURL)
-            let mlModel = try MLModel(contentsOf: compiledURL)
+            guard let loadedModel = mlModel else {
+                errorMessage = "モデルの読み込みに失敗しました"
+                return
+            }
 
             // Visionフレームワークで使用できるようにラップ
-            model = try VNCoreMLModel(for: mlModel)
+            model = try VNCoreMLModel(for: loadedModel)
         } catch {
             errorMessage = "モデルの読み込みに失敗しました: \(error.localizedDescription)"
         }
@@ -55,9 +80,19 @@ class YOLOXDetector: ObservableObject {
             return
         }
 
+        // 元の画像サイズを保存
+        originalImageSize = CGSize(width: cgImage.width, height: cgImage.height)
+
         isProcessing = true
         detections = []
         errorMessage = nil
+
+        // 画像を640x640にリサイズ
+        guard let resizedImage = resizeImage(cgImage, to: modelInputSize) else {
+            errorMessage = "画像のリサイズに失敗しました"
+            isProcessing = false
+            return
+        }
 
         // Vision リクエストの作成
         let request = VNCoreMLRequest(model: model) { [weak self] request, error in
@@ -80,10 +115,14 @@ class YOLOXDetector: ObservableObject {
                 self.detections = results
                     .filter { $0.confidence >= self.confidenceThreshold }
                     .map { observation in
-                        // Vision座標系（左下原点）からUIKit座標系（左上原点）に変換
-                        let boundingBox = self.convertBoundingBox(observation.boundingBox,
-                                                                   imageSize: CGSize(width: cgImage.width,
-                                                                                   height: cgImage.height))
+                        // Vision座標系（左下原点、正規化座標）から元の画像のピクセル座標系（左上原点）に変換
+                        // ステップ1: Vision座標 (0-1) → 640x640ピクセル座標
+                        // ステップ2: 640x640ピクセル座標 → 元の画像サイズのピクセル座標
+                        let boundingBox = self.convertBoundingBoxToOriginalImage(
+                            observation.boundingBox,
+                            modelSize: self.modelInputSize,
+                            originalSize: self.originalImageSize
+                        )
 
                         let label = observation.labels.first?.identifier ?? "clickable_element"
 
@@ -96,10 +135,11 @@ class YOLOXDetector: ObservableObject {
             }
         }
 
-        request.imageCropAndScaleOption = .scaleFill
+        // 画像のリサイズとクロップを無効化（既に640x640にリサイズ済み）
+        request.imageCropAndScaleOption = .scaleFit
 
-        // リクエストの実行
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
+        // リクエストの実行（リサイズ済み画像を使用）
+        let handler = VNImageRequestHandler(cgImage: resizedImage, options: [:])
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 try handler.perform([request])
@@ -112,14 +152,87 @@ class YOLOXDetector: ObservableObject {
         }
     }
 
-    private func convertBoundingBox(_ visionRect: CGRect, imageSize: CGSize) -> CGRect {
-        // Vision座標系（正規化された座標、左下原点）からピクセル座標系（左上原点）に変換
-        let x = visionRect.origin.x * imageSize.width
-        let y = (1 - visionRect.origin.y - visionRect.height) * imageSize.height
-        let width = visionRect.width * imageSize.width
-        let height = visionRect.height * imageSize.height
+    // 画像を指定サイズにリサイズ（アスペクト比を保持してレターボックス）
+    private func resizeImage(_ cgImage: CGImage, to targetSize: CGSize) -> CGImage? {
+        let width = cgImage.width
+        let height = cgImage.height
+        let aspectRatio = CGFloat(width) / CGFloat(height)
+        let targetAspectRatio = targetSize.width / targetSize.height
 
-        return CGRect(x: x, y: y, width: width, height: height)
+        var drawRect = CGRect.zero
+        if aspectRatio > targetAspectRatio {
+            // 横長画像: 幅を640に合わせる
+            drawRect.size.width = targetSize.width
+            drawRect.size.height = targetSize.width / aspectRatio
+            drawRect.origin.x = 0
+            drawRect.origin.y = (targetSize.height - drawRect.size.height) / 2
+        } else {
+            // 縦長画像: 高さを640に合わせる
+            drawRect.size.height = targetSize.height
+            drawRect.size.width = targetSize.height * aspectRatio
+            drawRect.origin.x = (targetSize.width - drawRect.size.width) / 2
+            drawRect.origin.y = 0
+        }
+
+        UIGraphicsBeginImageContextWithOptions(targetSize, false, 1.0)
+        defer { UIGraphicsEndImageContext() }
+
+        guard let context = UIGraphicsGetCurrentContext() else { return nil }
+
+        // 背景を黒で塗りつぶし（レターボックス部分）
+        context.setFillColor(UIColor.black.cgColor)
+        context.fill(CGRect(origin: .zero, size: targetSize))
+
+        // 画像を描画
+        context.draw(cgImage, in: drawRect)
+
+        guard let newImage = UIGraphicsGetImageFromCurrentImageContext()?.cgImage else {
+            return nil
+        }
+
+        return newImage
+    }
+
+    // Vision座標系（正規化座標、左下原点）から元の画像のピクセル座標系（左上原点）に変換
+    private func convertBoundingBoxToOriginalImage(_ visionRect: CGRect, modelSize: CGSize, originalSize: CGSize) -> CGRect {
+        // ステップ1: Vision正規化座標（0-1）をモデル入力サイズ（640x640）のピクセル座標に変換
+        // Vision座標は左下原点なので、Y座標を反転
+        let modelX = visionRect.origin.x * modelSize.width
+        let modelY = (1 - visionRect.origin.y - visionRect.height) * modelSize.height
+        let modelWidth = visionRect.width * modelSize.width
+        let modelHeight = visionRect.height * modelSize.height
+
+        // ステップ2: 640x640のピクセル座標を元の画像サイズのピクセル座標に変換
+        // リサイズ時のアスペクト比とレターボックスを考慮
+        let originalAspectRatio = originalSize.width / originalSize.height
+        let modelAspectRatio = modelSize.width / modelSize.height
+
+        var scaleX: CGFloat
+        var scaleY: CGFloat
+        var offsetX: CGFloat = 0
+        var offsetY: CGFloat = 0
+
+        if originalAspectRatio > modelAspectRatio {
+            // 横長画像: 幅を640に合わせた
+            scaleX = originalSize.width / modelSize.width
+            let scaledHeight = modelSize.width / originalAspectRatio
+            scaleY = originalSize.height / scaledHeight
+            offsetY = (modelSize.height - scaledHeight) / 2
+        } else {
+            // 縦長画像: 高さを640に合わせた
+            scaleY = originalSize.height / modelSize.height
+            let scaledWidth = modelSize.height * originalAspectRatio
+            scaleX = originalSize.width / scaledWidth
+            offsetX = (modelSize.width - scaledWidth) / 2
+        }
+
+        // レターボックスのオフセットを考慮して座標を変換
+        let originalX = (modelX - offsetX) * scaleX
+        let originalY = (modelY - offsetY) * scaleY
+        let originalWidth = modelWidth * scaleX
+        let originalHeight = modelHeight * scaleY
+
+        return CGRect(x: originalX, y: originalY, width: originalWidth, height: originalHeight)
     }
 
     func drawDetections(on image: UIImage) -> UIImage? {
