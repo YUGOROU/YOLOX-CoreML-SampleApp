@@ -7,25 +7,25 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A03F547A2EC3EE140000C311 /* veilmind_yolox_s.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = A2000007000000000000001 /* veilmind_yolox_s.mlpackage */; };
 		A1000001000000000000001 /* YOLOXCoreMLSampleAppApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000001000000000000001 /* YOLOXCoreMLSampleAppApp.swift */; };
 		A1000002000000000000001 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000002000000000000001 /* ContentView.swift */; };
 		A1000003000000000000001 /* YOLOXDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000003000000000000001 /* YOLOXDetector.swift */; };
 		A1000004000000000000001 /* DetectionResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000004000000000000001 /* DetectionResult.swift */; };
 		A1000005000000000000001 /* ImagePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2000005000000000000001 /* ImagePicker.swift */; };
 		A1000006000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2000006000000000000001 /* Assets.xcassets */; };
-		A1000007000000000000001 /* veilmind_yolox_s.mlpackage in Sources */ = {isa = PBXBuildFile; fileRef = A2000007000000000000001 /* veilmind_yolox_s.mlpackage */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		A3000001000000000000001 /* YOLOXCoreMLSampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YOLOXCoreMLSampleApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A2000001000000000000001 /* YOLOXCoreMLSampleAppApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YOLOXCoreMLSampleAppApp.swift; sourceTree = "<group>"; };
 		A2000002000000000000001 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		A2000003000000000000001 /* YOLOXDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YOLOXDetector.swift; sourceTree = "<group>"; };
 		A2000004000000000000001 /* DetectionResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectionResult.swift; sourceTree = "<group>"; };
 		A2000005000000000000001 /* ImagePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePicker.swift; sourceTree = "<group>"; };
 		A2000006000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A2000008000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A2000007000000000000001 /* veilmind_yolox_s.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; path = veilmind_yolox_s.mlpackage; sourceTree = "<group>"; };
+		A2000008000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A3000001000000000000001 /* YOLOXCoreMLSampleApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YOLOXCoreMLSampleApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -128,6 +128,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A03F547A2EC3EE140000C311 /* veilmind_yolox_s.mlpackage in Resources */,
 				A1000006000000000000001 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -144,7 +145,6 @@
 				A1000003000000000000001 /* YOLOXDetector.swift in Sources */,
 				A1000004000000000000001 /* DetectionResult.swift in Sources */,
 				A1000005000000000000001 /* ImagePicker.swift in Sources */,
-				A1000007000000000000001 /* veilmind_yolox_s.mlpackage in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -277,7 +277,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 27X2W9ZM42;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = YOLOXCoreMLSampleApp/Info.plist;
@@ -307,7 +307,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = 27X2W9ZM42;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = YOLOXCoreMLSampleApp/Info.plist;
